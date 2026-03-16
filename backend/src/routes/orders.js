@@ -6,25 +6,16 @@ const pool = require('../config/db');
 // BUG: N+1 query - fetches customer and product names in a loop
 router.get('/', async (req, res) => {
   try {
-    const ordersResult = await pool.query('SELECT * FROM orders ORDER BY created_at DESC');
-    const orders = ordersResult.rows;
-
-    // Fetch customer and product details for each order individually
-    const enrichedOrders = [];
-    for (const order of orders) {
-      const customerResult = await pool.query('SELECT name, email FROM customers WHERE id = $1', [order.customer_id]);
-      const productResult = await pool.query('SELECT name, price FROM products WHERE id = $1', [order.product_id]);
-
-      enrichedOrders.push({
-        ...order,
-        customer_name: customerResult.rows[0]?.name || 'Unknown',
-        customer_email: customerResult.rows[0]?.email || '',
-        product_name: productResult.rows[0]?.name || 'Unknown',
-        product_price: productResult.rows[0]?.price || 0,
-      });
-    }
-
-    res.json(enrichedOrders);
+    const result = await pool.query(`
+      SELECT o.*,
+             c.name  AS customer_name,  c.email AS customer_email,
+             p.name  AS product_name,   p.price AS product_price
+      FROM orders o
+      JOIN customers c ON o.customer_id = c.id
+      JOIN products  p ON o.product_id  = p.id
+      ORDER BY o.created_at DESC
+    `);
+    res.json(result.rows);
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch orders' });
   }
