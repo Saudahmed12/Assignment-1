@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { fetchOrders, updateOrderStatus } from '../api';
+import { fetchOrders, updateOrderStatus, cancelOrder } from '../api';
 
 function OrderList() {
   const [orders, setOrders] = useState([]);
@@ -17,6 +17,19 @@ function OrderList() {
     // but the stale closure over sortField/sortDir means sorting resets
     const data = await fetchOrders();
     setOrders(data);
+  };
+
+  const handleCancel = async (orderId) => {
+    const confirmed = window.confirm('Are you sure you want to cancel this order? This cannot be undone.');
+    if (!confirmed) return;
+
+    try {
+      await cancelOrder(orderId);
+      const data = await fetchOrders();
+      setOrders(data);
+    } catch (err) {
+      alert('Failed to cancel order. Please try again.');
+    }
   };
 
   const sortedOrders = [...orders].sort((a, b) => {
@@ -39,7 +52,7 @@ function OrderList() {
     }
   };
 
-  const statusOptions = ['pending', 'confirmed', 'shipped', 'delivered'];
+  const statusOptions = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
 
   return (
     <div className="order-list">
@@ -78,6 +91,23 @@ function OrderList() {
                     <option key={s} value={s}>{s}</option>
                   ))}
                 </select>
+                {['pending', 'confirmed'].includes(order.status) && (
+                  <button
+                    onClick={() => handleCancel(order.id)}
+                    style={{
+                      marginLeft: '8px',
+                      padding: '2px 8px',
+                      background: '#e53e3e',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      fontSize: '0.8rem'
+                    }}
+                  >
+                    Cancel
+                  </button>
+                )}
               </td>
               <td>{new Date(order.created_at).toLocaleDateString()}</td>
             </tr>
